@@ -4,22 +4,28 @@ import type { AuthResponse, User } from '../types/api';
 const TOKEN_KEY = 't4n_token';
 const USER_KEY = 't4n_user';
 
+const isBrowser = typeof window !== 'undefined';
+
 export function getToken(): string | null {
+  if (!isBrowser) return null;
   return localStorage.getItem(TOKEN_KEY);
 }
 
 export function getStoredUser(): User | null {
+  if (!isBrowser) return null;
   const raw = localStorage.getItem(USER_KEY);
   if (!raw) return null;
   try { return JSON.parse(raw) as User; } catch { return null; }
 }
 
 export function setAuth(token: string, user: User) {
+  if (!isBrowser) return;
   localStorage.setItem(TOKEN_KEY, token);
   localStorage.setItem(USER_KEY, JSON.stringify(user));
 }
 
 export function clearAuth() {
+  if (!isBrowser) return;
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
 }
@@ -43,5 +49,5 @@ export async function register(email: string, password: string, name: string): P
 export async function logout() {
   try { await api.post('/api/auth/logout', {}); } catch { /* ignore */ }
   clearAuth();
-  window.location.href = '/login';
+  if (isBrowser) window.location.href = '/login';
 }

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { register } from '../../lib/auth';
+import { register } from '../../../lib/auth';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -22,82 +22,57 @@ export default function SignupPage() {
       router.push('/inbox');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign up failed');
-    } finally {
-      setLoading(false);
-    }
+    } finally { setLoading(false); }
   }
 
+  const inputStyle = { background: '#1a1a1a', borderColor: '#333', color: '#fff' };
+
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
+    <div className="min-h-screen flex items-center justify-center px-4" style={{ background: '#1a1a1a' }}>
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <h1 className="text-2xl font-semibold text-gray-900">T4N Mail</h1>
-          <p className="text-sm text-gray-500 mt-1">Create your account</p>
+          <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl mb-4" style={{ background: '#F97316' }}>
+            <span className="text-white font-bold text-lg">T4</span>
+          </div>
+          <h1 className="text-2xl font-semibold text-white">T4N Mail</h1>
+          <p className="text-sm mt-1" style={{ color: '#666' }}>Create your account</p>
         </div>
 
-        <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+        <div className="rounded-xl border p-6" style={{ background: '#212121', borderColor: '#333' }}>
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-3">
+              <div className="rounded-lg px-4 py-3 text-sm" style={{ background: '#ef444415', color: '#ef4444', border: '1px solid #ef444430' }}>
                 {error}
               </div>
             )}
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Name</label>
-              <input
-                type="text"
-                value={name}
-                onChange={e => setName(e.target.value)}
-                required
-                autoComplete="name"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
-                placeholder="Your name"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Email</label>
-              <input
-                type="email"
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                required
-                autoComplete="email"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
-                placeholder="you@company.com"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Password</label>
-              <input
-                type="password"
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                required
-                minLength={8}
-                autoComplete="new-password"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
-                placeholder="Min. 8 characters"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white text-sm font-medium py-2.5 rounded-lg transition-colors"
+            {[
+              { label: 'Name', value: name, onChange: setName, type: 'text', placeholder: 'Your name', autoComplete: 'name' },
+              { label: 'Email', value: email, onChange: setEmail, type: 'email', placeholder: 'you@company.com', autoComplete: 'email' },
+              { label: 'Password', value: password, onChange: setPassword, type: 'password', placeholder: 'Min. 8 characters', autoComplete: 'new-password' },
+            ].map(field => (
+              <div key={field.label}>
+                <label className="block text-xs font-medium mb-1.5" style={{ color: '#a0a0a0' }}>{field.label}</label>
+                <input type={field.type} value={field.value} onChange={e => field.onChange(e.target.value)}
+                  required autoComplete={field.autoComplete} placeholder={field.placeholder}
+                  className="w-full px-3 py-2 rounded-lg text-sm border focus:outline-none transition-colors"
+                  style={inputStyle}
+                  onFocus={e => (e.target as HTMLElement).style.borderColor = '#F97316'}
+                  onBlur={e => (e.target as HTMLElement).style.borderColor = '#333'}
+                />
+              </div>
+            ))}
+            <button type="submit" disabled={loading}
+              className="w-full text-white text-sm font-semibold py-2.5 rounded-lg transition-colors disabled:opacity-50"
+              style={{ background: '#F97316' }}
             >
               {loading ? 'Creating account…' : 'Create account'}
             </button>
           </form>
         </div>
 
-        <p className="text-center text-sm text-gray-500 mt-4">
+        <p className="text-center text-sm mt-4" style={{ color: '#555' }}>
           Already have an account?{' '}
-          <Link href="/login" className="text-brand-600 hover:underline font-medium">
-            Sign in
-          </Link>
+          <Link href="/login" className="font-medium" style={{ color: '#F97316' }}>Sign in</Link>
         </p>
       </div>
     </div>

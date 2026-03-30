@@ -3,59 +3,67 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { logout } from '../../lib/auth';
-import { cn } from '../../lib/utils';
 
 const NAV = [
-  { href: '/inbox',    label: 'Inbox',    icon: '📥' },
-  { href: '/contacts', label: 'Contacts', icon: '👥' },
-  { href: '/outreach', label: 'Outreach', icon: '📤' },
-  { href: '/settings', label: 'Settings', icon: '⚙️' },
+  { href: '/inbox',    label: 'Inbox',    icon: '??' },
+  { href: '/contacts', label: 'Contacts', icon: '??' },
+  { href: '/outreach', label: 'Outreach', icon: '??' },
+  { href: '/settings', label: 'Settings', icon: '??' },
 ];
 
 export function Sidebar({ workspaceName }: { workspaceName: string }) {
   const pathname = usePathname();
 
   return (
-    <aside className="flex flex-col bg-gray-900 text-white flex-shrink-0" style={{ width: 220 }}>
-      {/* Logo / workspace */}
-      <div className="px-4 py-4 border-b border-gray-700">
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-brand-600 flex items-center justify-center text-xs font-bold">
-            T4
-          </div>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold truncate">{workspaceName}</p>
-            <p className="text-xs text-gray-400">T4N Mail</p>
+    <aside style={{
+      width: 220, minWidth: 220, height: '100vh',
+      background: '#161616', borderRight: '1px solid #2a2a2a',
+      display: 'flex', flexDirection: 'column', flexShrink: 0,
+    }}>
+      <div style={{ padding: '16px', borderBottom: '1px solid #2a2a2a' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{
+            width: 32, height: 32, borderRadius: 8, background: '#F97316',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            fontWeight: 700, fontSize: 13, color: '#fff', flexShrink: 0,
+          }}>T4</div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 13, fontWeight: 600, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {workspaceName}
+            </div>
+            <div style={{ fontSize: 11, color: '#555' }}>T4N Mail</div>
           </div>
         </div>
       </div>
 
-      {/* Nav */}
-      <nav className="flex-1 px-3 py-4 space-y-1">
-        {NAV.map(item => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={cn(
-              'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
-              pathname.startsWith(item.href)
-                ? 'bg-gray-700 text-white'
-                : 'text-gray-400 hover:text-white hover:bg-gray-800'
-            )}
-          >
-            <span className="text-base leading-none">{item.icon}</span>
-            {item.label}
-          </Link>
-        ))}
+      <nav style={{ flex: 1, padding: '8px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+        {NAV.map(item => {
+          const active = pathname.startsWith(item.href);
+          return (
+            <Link key={item.href} href={item.href} style={{
+              display: 'flex', alignItems: 'center', gap: 10,
+              padding: '10px 12px', borderRadius: 8,
+              fontSize: 13, fontWeight: 500, textDecoration: 'none',
+              color: active ? '#F97316' : '#888',
+              background: active ? '#F9731615' : 'transparent',
+              transition: 'all 0.15s',
+            }}>
+              <span style={{ fontSize: 15, lineHeight: 1 }}>{item.icon}</span>
+              <span>{item.label}</span>
+              {active && <span style={{ marginLeft: 'auto', width: 6, height: 6, borderRadius: '50%', background: '#F97316' }} />}
+            </Link>
+          );
+        })}
       </nav>
 
-      {/* User / logout */}
-      <div className="px-3 py-4 border-t border-gray-700">
-        <button
-          onClick={logout}
-          className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-gray-800 transition-colors w-full text-left"
-        >
-          <span className="text-base leading-none">🚪</span>
+      <div style={{ padding: '8px', borderTop: '1px solid #2a2a2a' }}>
+        <button onClick={logout} style={{
+          display: 'flex', alignItems: 'center', gap: 10,
+          padding: '10px 12px', borderRadius: 8, width: '100%',
+          fontSize: 13, fontWeight: 500, color: '#666',
+          background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left',
+        }}>
+          <span style={{ fontSize: 15 }}>??</span>
           Sign out
         </button>
       </div>
