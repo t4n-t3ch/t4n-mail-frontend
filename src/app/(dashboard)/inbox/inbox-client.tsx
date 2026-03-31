@@ -28,7 +28,6 @@ function fullDate(date: string) {
 
 const statusColor: Record<string, string> = { open: '#F97316', pending: '#facc15', closed: '#555' };
 
-// --- Styles -------------------------------------------------------------------
 const s = {
   btn: (active?: boolean): React.CSSProperties => ({
     background: active ? '#F97316' : '#242424',
@@ -66,7 +65,6 @@ const s = {
 export default function InboxClient() {
   const router = useRouter();
 
-  // --- Auth + workspace ------------------------------------------------------
   const [user] = useState(getStoredUser());
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
 
@@ -81,7 +79,6 @@ export default function InboxClient() {
     }
   }, [user, router]);
 
-  // --- Thread list state -----------------------------------------------------
   const [threads, setThreads] = useState<Thread[]>([]);
   const [statusFilter, setStatusFilter] = useState<ThreadStatus | 'all'>('open');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -99,7 +96,6 @@ export default function InboxClient() {
 
   useEffect(() => { fetchThreads(); const t = setInterval(fetchThreads, 15000); return () => clearInterval(t); }, [fetchThreads]);
 
-  // --- Thread detail state ---------------------------------------------------
   const [messages, setMessages] = useState<Message[]>([]);
   const [notes, setNotes] = useState<InternalNote[]>([]);
   const [threadTags, setThreadTags] = useState<ThreadTag[]>([]);
@@ -125,7 +121,6 @@ export default function InboxClient() {
   useEffect(() => { fetchThread(); }, [fetchThread]);
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages.length]);
 
-  // --- Compose state ---------------------------------------------------------
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
 
@@ -141,7 +136,6 @@ export default function InboxClient() {
     finally { setSending(false); }
   }
 
-  // --- AI state --------------------------------------------------------------
   const [aiMode, setAiMode] = useState<'reply' | 'summary'>('reply');
   const [aiTone, setAiTone] = useState<'formal' | 'casual' | 'sales'>('formal');
   const [aiResult, setAiResult] = useState<string | null>(null);
@@ -160,7 +154,6 @@ export default function InboxClient() {
     finally { setAiLoading(false); }
   }
 
-  // --- Notes state -----------------------------------------------------------
   const [noteContent, setNoteContent] = useState('');
   const [noteSaving, setNoteSaving] = useState(false);
 
@@ -181,7 +174,6 @@ export default function InboxClient() {
     fetchThread();
   }
 
-  // --- Tags state ------------------------------------------------------------
   const [allTags, setAllTags] = useState<Tag[]>([]);
   const [tagPickerOpen, setTagPickerOpen] = useState(false);
 
@@ -198,7 +190,6 @@ export default function InboxClient() {
     fetchThread();
   }
 
-  // --- Assign state ----------------------------------------------------------
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
   const [assignOpen, setAssignOpen] = useState(false);
 
@@ -222,23 +213,20 @@ export default function InboxClient() {
     fetchThreads();
   }
 
-  // --- User menu -------------------------------------------------------------
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
-  // --- Loading state ---------------------------------------------------------
   if (!workspace) return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#161616', color: '#555', fontSize: 14 }}>
-      Setting up workspace�
+      Setting up workspace...
     </div>
   );
 
   const assigned = members.find(m => m.user.id === thread?.assignedTo);
 
-  // --- Render ----------------------------------------------------------------
   return (
     <div style={{ display: 'flex', height: '100vh', overflow: 'hidden', background: '#161616', fontFamily: 'Inter, system-ui, sans-serif' }}>
 
-      {/* -- Sidebar -- */}
+      {/* Sidebar */}
       <aside style={{ width: 220, minWidth: 220, background: '#111', borderRight: '1px solid #222', display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
         <div style={{ padding: 16, borderBottom: '1px solid #222' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -252,10 +240,10 @@ export default function InboxClient() {
 
         <nav style={{ flex: 1, padding: 8, display: 'flex', flexDirection: 'column', gap: 2 }}>
           {[
-            { href: '/inbox', label: 'Inbox', icon: '', active: true },
-            { href: '/contacts', label: 'Contacts', icon: '??', active: false },
-            { href: '/outreach', label: 'Outreach', icon: '??', active: false },
-            { href: '/settings', label: 'Settings', icon: '??', active: false },
+            { href: '/inbox', label: 'Inbox', active: true },
+            { href: '/contacts', label: 'Contacts', active: false },
+            { href: '/outreach', label: 'Outreach', active: false },
+            { href: '/settings', label: 'Settings', active: false },
           ].map(item => (
             <a key={item.href} href={item.href} style={{
               display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px',
@@ -271,14 +259,13 @@ export default function InboxClient() {
 
         <div style={{ padding: 8, borderTop: '1px solid #222' }}>
           <button onClick={() => logout()} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 8, width: '100%', fontSize: 13, color: '#666', background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
-            <span>??</span> Sign out
+            Sign out
           </button>
         </div>
       </aside>
 
-      {/* -- Thread list -- */}
+      {/* Thread list */}
       <div style={{ width: 300, minWidth: 300, background: '#181818', borderRight: '1px solid #222', display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
-        {/* Header */}
         <div style={{ padding: '14px 16px', borderBottom: '1px solid #222', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span style={{ fontSize: 14, fontWeight: 600, color: '#fff' }}>Inbox</span>
           <div style={{ position: 'relative' }}>
@@ -304,19 +291,16 @@ export default function InboxClient() {
           </div>
         </div>
 
-        {/* Filters */}
         <div style={{ padding: '8px 10px', borderBottom: '1px solid #1e1e1e', display: 'flex', gap: 4 }}>
           {(['all', 'open', 'pending', 'closed'] as const).map(f => (
             <button key={f} onClick={() => setStatusFilter(f)} style={{ ...s.btn(statusFilter === f), flex: 1, padding: '5px 4px', textTransform: 'capitalize' }}>{f}</button>
           ))}
         </div>
 
-        {/* Thread items */}
         <div style={{ flex: 1, overflowY: 'auto' }}>
-          {listLoading && <div style={{ padding: 24, textAlign: 'center', fontSize: 13, color: '#555' }}>Loading�</div>}
+          {listLoading && <div style={{ padding: 24, textAlign: 'center', fontSize: 13, color: '#555' }}>Loading...</div>}
           {!listLoading && threads.length === 0 && (
             <div style={{ padding: 40, textAlign: 'center' }}>
-              <div style={{ fontSize: 32, marginBottom: 8 }}>??</div>
               <div style={{ fontSize: 13, color: '#555' }}>No threads here</div>
             </div>
           )}
@@ -355,27 +339,27 @@ export default function InboxClient() {
         </div>
       </div>
 
-      {/* -- Main area -- */}
+      {/* Main area */}
       {!selectedId ? (
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 12, background: '#161616', position: 'relative', overflow: 'hidden' }}>
-          <img src="/t4n-mail-logo.png" alt="" style={{ position: 'absolute', width: 380, height: 380, objectFit: 'contain', opacity: 0.12, pointerEvents: 'none', userSelect: 'none', mixBlendMode: 'screen' }} />
+          <img src="/t4n-mail-logo.png" alt="" style={{ position: 'absolute', width: 380, height: 380, objectFit: 'contain', opacity: 0.35, pointerEvents: 'none', userSelect: 'none', mixBlendMode: 'lighten' }} />
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: '#fff', position: 'relative', zIndex: 1 }}>Select a conversation</h3>
           <p style={{ margin: 0, fontSize: 13, color: '#555', position: 'relative', zIndex: 1 }}>Choose a thread from the list to read and reply.</p>
         </div>
       ) : (
         <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
 
-          {/* -- Thread view -- */}
+          {/* Thread view */}
           <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
 
             {/* Thread header */}
             <div style={{ padding: '12px 20px', borderBottom: '1px solid #222', background: '#1a1a1a', flexShrink: 0, display: 'flex', alignItems: 'center', gap: 12 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {thread?.subject ?? '�'}
+                  {thread?.subject ?? ''}
                 </h2>
                 <p style={{ margin: '2px 0 0', fontSize: 12, color: '#555' }}>
-                  {thread?.contact?.email}{thread?.contact?.company && ` � ${thread.contact.company}`}
+                  {thread?.contact?.email}{thread?.contact?.company && ` · ${thread.contact.company}`}
                 </p>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
@@ -388,7 +372,6 @@ export default function InboxClient() {
                   {thread?.status === 'open' ? 'Close' : 'Reopen'}
                 </button>
 
-                {/* Assign dropdown */}
                 <div style={{ position: 'relative' }}>
                   <button onClick={() => setAssignOpen(o => !o)} style={{ ...s.outlineBtn(), display: 'flex', alignItems: 'center', gap: 6 }}>
                     {assigned ? (
@@ -399,7 +382,7 @@ export default function InboxClient() {
                         {assigned.user.name}
                       </>
                     ) : 'Unassigned'}
-                    <span style={{ fontSize: 10, color: '#444' }}>?</span>
+                    <span style={{ fontSize: 10, color: '#444' }}>▾</span>
                   </button>
                   {assignOpen && (
                     <>
@@ -439,7 +422,7 @@ export default function InboxClient() {
                       <button key={tag.id} onClick={() => toggleTag(tag.id)} style={{ width: '100%', textAlign: 'left', padding: '8px 12px', fontSize: 12, color: '#ddd', background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}>
                         <span style={{ width: 10, height: 10, borderRadius: '50%', background: tag.color, flexShrink: 0 }} />
                         {tag.name}
-                        {threadTags.some(tt => tt.tagId === tag.id) && <span style={{ marginLeft: 'auto', color: '#F97316' }}>?</span>}
+                        {threadTags.some(tt => tt.tagId === tag.id) && <span style={{ marginLeft: 'auto', color: '#F97316' }}>✓</span>}
                       </button>
                     ))}
                   </div>
@@ -449,7 +432,7 @@ export default function InboxClient() {
 
             {/* Messages */}
             <div style={{ flex: 1, overflowY: 'auto', padding: 24, display: 'flex', flexDirection: 'column', gap: 20, background: '#141414' }}>
-              {threadLoading && <div style={{ textAlign: 'center', color: '#555', fontSize: 13 }}>Loading�</div>}
+              {threadLoading && <div style={{ textAlign: 'center', color: '#555', fontSize: 13 }}>Loading...</div>}
               {messages.map(msg => {
                 const isOut = msg.direction === 'outbound';
                 return (
@@ -476,27 +459,27 @@ export default function InboxClient() {
                   value={body}
                   onChange={e => setBody(e.target.value)}
                   onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') sendReply(); }}
-                  placeholder="Write a reply� (Ctrl+Enter to send)"
+                  placeholder="Write a reply... (Ctrl+Enter to send)"
                   rows={4}
                   style={{ width: '100%', padding: '12px 16px', fontSize: 14, background: 'transparent', color: '#e0e0e0', border: 'none', resize: 'none', outline: 'none', fontFamily: 'inherit', lineHeight: 1.6, boxSizing: 'border-box' }}
                 />
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', borderTop: '1px solid #2a2a2a', background: '#1a1a1a' }}>
                   <span style={{ fontSize: 12, color: '#444' }}>{body.length > 0 ? `${body.length} chars` : 'Ctrl+Enter to send'}</span>
                   <button onClick={sendReply} disabled={sending || !body.trim()} style={{ ...s.primaryBtn(), opacity: sending || !body.trim() ? 0.4 : 1, padding: '7px 20px' }}>
-                    {sending ? 'Sending�' : 'Send'}
+                    {sending ? 'Sending...' : 'Send'}
                   </button>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* -- Right sidebar -- */}
+          {/* Right sidebar */}
           <div style={{ width: 280, flexShrink: 0, borderLeft: '1px solid #222', background: '#161616', overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 20 }}>
 
             {/* AI Panel */}
             <div style={{ ...s.card() }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', borderBottom: '1px solid #2a2a2a', background: '#1e1e1e' }}>
-                <span style={{ color: '#F97316', fontSize: 16 }}>?</span>
+                <span style={{ color: '#F97316', fontSize: 16 }}>&#9889;</span>
                 <span style={{ fontSize: 13, fontWeight: 600, color: '#F97316' }}>T4N AI</span>
               </div>
               <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -517,7 +500,7 @@ export default function InboxClient() {
                   </div>
                 )}
                 <button onClick={runAi} disabled={aiLoading} style={{ ...s.primaryBtn(), opacity: aiLoading ? 0.6 : 1, width: '100%', padding: '8px' }}>
-                  {aiLoading ? 'Generating�' : aiMode === 'reply' ? 'Generate reply' : 'Summarise thread'}
+                  {aiLoading ? 'Generating...' : aiMode === 'reply' ? 'Generate reply' : 'Summarise thread'}
                 </button>
               </div>
               {aiResult && (
@@ -554,7 +537,7 @@ export default function InboxClient() {
                   <div key={note.id} style={{ background: '#F9731608', border: '1px solid #F9731625', borderRadius: 8, padding: '10px 12px' }}>
                     <p style={{ margin: '0 0 6px', fontSize: 13, color: '#ccc', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{note.content}</p>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: 11, color: '#555' }}>{note.author.name} � {relativeTime(note.createdAt)}</span>
+                      <span style={{ fontSize: 11, color: '#555' }}>{note.author.name} &middot; {relativeTime(note.createdAt)}</span>
                       {note.author.id === user?.id && (
                         <button onClick={() => deleteNote(note.id)} style={{ fontSize: 11, color: '#ef4444', background: 'transparent', border: 'none', cursor: 'pointer' }}>Delete</button>
                       )}
@@ -562,11 +545,11 @@ export default function InboxClient() {
                   </div>
                 ))}
               </div>
-              <textarea value={noteContent} onChange={e => setNoteContent(e.target.value)} placeholder="Add a private note�" rows={2}
+              <textarea value={noteContent} onChange={e => setNoteContent(e.target.value)} placeholder="Add a private note..." rows={2}
                 style={{ ...s.input(), fontSize: 13, resize: 'none', marginBottom: 6 }}
               />
               <button onClick={addNote} disabled={noteSaving || !noteContent.trim()} style={{ ...s.primaryBtn(), width: '100%', padding: '7px', fontSize: 12, opacity: noteSaving || !noteContent.trim() ? 0.4 : 1 }}>
-                {noteSaving ? 'Saving�' : 'Add note'}
+                {noteSaving ? 'Saving...' : 'Add note'}
               </button>
             </div>
           </div>
