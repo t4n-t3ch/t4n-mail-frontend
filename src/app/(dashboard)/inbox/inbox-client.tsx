@@ -176,6 +176,23 @@ export default function InboxClient() {
 
   const [allTags, setAllTags] = useState<Tag[]>([]);
   const [tagPickerOpen, setTagPickerOpen] = useState(false);
+  const [newTagName, setNewTagName] = useState('');
+  const [newTagColor, setNewTagColor] = useState('#F97316');
+  const [creatingTag, setCreatingTag] = useState(false);
+
+  const TAG_COLORS = ['#F97316', '#10B981', '#6366F1', '#facc15', '#ef4444', '#06b6d4', '#ec4899', '#8B5CF6'];
+
+  async function createTag() {
+    if (!workspace || !newTagName.trim()) return;
+    setCreatingTag(true);
+    try {
+      await api.post(`/api/workspaces/${workspace.id}/tags`, { name: newTagName.trim(), color: newTagColor });
+      setNewTagName('');
+      const updated = await api.get<Tag[]>(`/api/workspaces/${workspace.id}/tags`);
+      setAllTags(updated);
+    } catch (e) { console.error(e); }
+    finally { setCreatingTag(false); }
+  }
 
   useEffect(() => {
     if (!workspace) return;
@@ -425,6 +442,25 @@ export default function InboxClient() {
                         {threadTags.some(tt => tt.tagId === tag.id) && <span style={{ marginLeft: 'auto', color: '#F97316' }}>✓</span>}
                       </button>
                     ))}
+                    <div style={{ borderTop: '1px solid #2e2e2e', padding: '8px 12px' }}>
+                      <div style={{ display: 'flex', gap: 4, marginBottom: 6 }}>
+                        {TAG_COLORS.map(c => (
+                          <button key={c} onClick={() => setNewTagColor(c)} style={{ width: 16, height: 16, borderRadius: '50%', background: c, border: newTagColor === c ? '2px solid #fff' : '2px solid transparent', cursor: 'pointer', flexShrink: 0 }} />
+                        ))}
+                      </div>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <input
+                          value={newTagName}
+                          onChange={e => setNewTagName(e.target.value)}
+                          onKeyDown={e => { if (e.key === 'Enter') createTag(); }}
+                          placeholder="New tag..."
+                          style={{ flex: 1, fontSize: 12, padding: '5px 8px', borderRadius: 6, border: '1px solid #333', background: '#161616', color: '#fff', outline: 'none' }}
+                        />
+                        <button onClick={createTag} disabled={creatingTag || !newTagName.trim()} style={{ fontSize: 12, padding: '5px 10px', borderRadius: 6, background: '#F97316', color: '#fff', border: 'none', cursor: 'pointer', opacity: creatingTag || !newTagName.trim() ? 0.4 : 1 }}>
+                          +
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </>
               )}
