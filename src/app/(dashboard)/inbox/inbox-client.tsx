@@ -6,6 +6,14 @@ import { api } from '../../../lib/api';
 import { getStoredUser, isAuthenticated, logout } from '../../../lib/auth';
 import type { Thread, ThreadStatus, Message, Tag, ThreadTag, WorkspaceMember, InternalNote, Workspace } from '../../../types/api';
 
+interface ActivityEvent {
+  id: string;
+  action: string;
+  createdAt: string;
+  user?: { id: string; name: string; email: string } | null;
+  metadata?: Record<string, string> | null;
+}
+
 const WORKSPACE_KEY = 't4n_workspace';
 
 function relativeTime(date: string) {
@@ -27,6 +35,22 @@ function fullDate(date: string) {
 }
 
 const statusColor: Record<string, string> = { open: '#F97316', pending: '#facc15', closed: '#555' };
+
+function formatAction(action: string, metadata?: Record<string, string> | null): string {
+  switch (action) {
+    case 'status_changed': return `changed status to ${metadata?.to ?? ''}`;
+    case 'assigned': return `assigned to ${metadata?.assigneeName ?? 'someone'}`;
+    case 'unassigned': return 'unassigned the thread';
+    case 'note_added': return 'added a note';
+    case 'note_deleted': return 'deleted a note';
+    case 'tag_added': return `added tag "${metadata?.tagName ?? ''}"`;
+    case 'tag_removed': return `removed tag "${metadata?.tagName ?? ''}"`;
+    case 'message_sent': return 'sent a reply';
+    case 'message_received': return 'received a message';
+    case 'thread_created': return 'created the thread';
+    default: return action.replace(/_/g, ' ');
+  }
+}
 
 const s = {
   btn: (active?: boolean): React.CSSProperties => ({
@@ -98,6 +122,7 @@ export default function InboxClient() {
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [notes, setNotes] = useState<InternalNote[]>([]);
+  const [activity, setActivity] = useState<ActivityEvent[]>([]);
   const [threadTags, setThreadTags] = useState<ThreadTag[]>([]);
   const [thread, setThread] = useState<Thread | null>(null);
   const [threadLoading, setThreadLoading] = useState(false);
@@ -114,6 +139,7 @@ export default function InboxClient() {
       setMessages(data.messages);
       setNotes(data.internalNotes);
       setThreadTags(data.threadTags);
+      setActivity((data as any).activity ?? []);
     } catch (e) { console.error(e); }
     finally { setThreadLoading(false); }
   }, [workspace, selectedId]);
@@ -563,6 +589,26 @@ export default function InboxClient() {
                 </div>
               </div>
             )}
+
+            {/* Activity log */}
+            <div>
+              <span style={{ ...s.label() }}>Activity</span>
+              {activity.length === 0 && <p style={{ fontSize: 12, color: '#444', fontStyle: 'italic', margin: '0 0 10px' }}>No activity yet.</p>}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 16 }}>
+                {activity.map(event => (
+                  <div key={event.id} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+                    <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#F97316', flexShrink: 0, marginTop: 6 }} />
+                    <div style={{ flex: 1 }}>
+                      <span style={{ fontSize: 12, color: '#aaa' }}>
+                        {event.user?.name ?? 'System'}{' '}
+                        <span style={{ color: '#555' }}>{formatAction(event.action, event.metadata)}</span>
+                      </span>
+                      <span style={{ fontSize: 11, color: '#444', display: 'block' }}>{relativeTime(event.createdAt)}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
 
             {/* Internal notes */}
             <div>
