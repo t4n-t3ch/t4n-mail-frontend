@@ -47,6 +47,19 @@ export const api = {
   post: <T>(path: string, body: unknown, workspaceId?: string) =>
     request<T>(path, { method: 'POST', body: JSON.stringify(body) }, workspaceId),
 
+  postWithHeaders: async <T>(path: string, body: unknown): Promise<{ data: T; headers: Headers }> => {
+    const token = getToken();
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const res = await fetch(`${BASE_URL}${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Unknown error' }));
+      throw new ApiError(res.status, err.error ?? 'Request failed');
+    }
+    const data = await res.json() as T;
+    return { data, headers: res.headers };
+  },
+
   patch: <T>(path: string, body: unknown, workspaceId?: string) =>
     request<T>(path, { method: 'PATCH', body: JSON.stringify(body) }, workspaceId),
 

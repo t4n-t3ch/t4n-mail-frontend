@@ -86,6 +86,180 @@ const s = {
   }),
 };
 
+// AI Panel Component
+function AiPanel({ workspaceId, threadId, onUseSuggestion, onLoadingChange, onUsageUpdate }: {
+  workspaceId: string;
+  threadId: string | null;
+  onUseSuggestion: (suggestion: string) => void;
+  onLoadingChange?: (isLoading: boolean) => void;
+  onUsageUpdate?: (used: number, limit: number) => void;
+}) {
+  const [aiMode, setAiMode] = useState<'reply' | 'summary'>('reply');
+  const [aiTone, setAiTone] = useState<'formal' | 'casual' | 'sales'>('formal');
+  const [aiResult, setAiResult] = useState<string | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const aiLoadingRef = useRef(false);
+  const latestResultRef = useRef<string | null>(null);
+  const lastThreadIdRef = useRef<string | null>(null);
+
+  console.log("🔍 AiPanel render - threadId:", threadId);
+
+  useEffect(() => {
+    console.log("🔄 AiPanel thread changed - from:", lastThreadIdRef.current, "to:", threadId);
+    if (lastThreadIdRef.current !== threadId) {
+      setAiResult(null);
+      latestResultRef.current = null;
+      lastThreadIdRef.current = threadId;
+    }
+  }, [threadId]);
+
+  async function runAi() {
+    console.log("🚀 runAi START - threadId:", threadId, "workspaceId:", workspaceId);
+    if (!workspaceId || !threadId) {
+      console.log("❌ runAi ABORTED - missing workspaceId or threadId");
+      return;
+    }
+    setAiLoading(true);
+    aiLoadingRef.current = true;
+    onLoadingChange?.(true);
+    setAiResult(null);
+    latestResultRef.current = null;
+    try {
+      const endpoint = aiMode === 'reply' ? 'suggest-reply' : 'summarise';
+      const payload = aiMode === 'reply' ? { threadId, tone: aiTone } : { threadId };
+      console.log("📡 API CALL - endpoint:", endpoint, "payload:", payload);
+      const { data: res, headers: resHeaders } = await api.postWithHeaders<{ output: string }>(`/api/workspaces/${workspaceId}/ai/${endpoint}`, payload);
+      const output = res?.output ?? '';
+      const used = parseInt(resHeaders.get('x-ai-used') ?? '0', 10);
+      const limit = parseInt(resHeaders.get('x-ai-limit') ?? '30', 10);
+      onUsageUpdate?.(used, limit);
+      console.log("✅ API RESPONSE - output length:", output.length, "preview:", output.substring(0, 100));
+      setAiResult(output);
+      latestResultRef.current = output;
+    } catch (e) {
+      console.error('❌ AI ERROR:', e);
+      alert('AI error: ' + e);
+    } finally {
+      setAiLoading(false);
+      aiLoadingRef.current = false;
+      onLoadingChange?.(false);
+      console.log("🏁 runAi FINISHED");
+    }
+  }
+
+  const handleUseSuggestion = () => {
+    const suggestion = latestResultRef.current || aiResult;
+    console.log("📝 USE SUGGESTION - suggestion exists:", !!suggestion, "preview:", suggestion?.substring(0, 100));
+    if (suggestion) {
+      onUseSuggestion(suggestion);
+      setAiResult(null);
+      latestResultRef.current = null;
+      console.log("✅ Suggestion sent to parent");
+    }
+  };
+
+  async function rewriteWithTone(newTone: Tone) {
+    if (!workspaceId || !threadId || !aiResult) return;
+    setAiLoading(true);
+    aiLoadingRef.current = true;
+    onLoadingChange?.(true);
+    try {
+      const { data: res, headers: resHeaders } = await api.postWithHeaders<{ output: string }>(`/api/workspaces/${workspaceId}/ai/rewrite`, { threadId, text: aiResult, tone: newTone });
+      const output = res?.output ?? '';
+      const used = parseInt(resHeaders.get('x-ai-used') ?? '0', 10);
+      const limit = parseInt(resHeaders.get('x-ai-limit') ?? '30', 10);
+      onUsageUpdate?.(used, limit);
+      setAiResult(output);
+      latestResultRef.current = output;
+      setAiTone(newTone);
+    } catch (e) {
+      console.error('❌ Rewrite error:', e);
+      alert('Rewrite error: ' + e);
+    } finally {
+      setAiLoading(false);
+      aiLoadingRef.current = false;
+      onLoadingChange?.(false);
+    }
+  }
+
+  type Tone = 'formal' | 'casual' | 'sales';
+
+  const isDisabled = !threadId;
+  console.log("🔘 Button disabled:", isDisabled, "threadId:", threadId);
+
+  return (
+    <div style={{ ...s.card(), opacity: isDisabled ? 0.5 : 1, flexShrink: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', borderBottom: '1px solid #2a2a2a', background: '#1e1e1e' }}>
+        <span style={{ color: '#F97316', fontSize: 16 }}>⚡</span>
+        <span style={{ fontSize: 13, fontWeight: 600, color: '#F97316' }}>T4N AI</span>
+      </div>
+      <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 4, background: '#111', borderRadius: 8, padding: 3 }}>
+          {(['reply', 'summary'] as const).map(m => (
+            <button
+              key={m}
+              onClick={() => { setAiMode(m); setAiResult(null); latestResultRef.current = null; }}
+              disabled={isDisabled}
+              style={{ ...s.btn(aiMode === m), flex: 1, padding: '6px 8px', borderRadius: 6, opacity: isDisabled ? 0.5 : 1, cursor: isDisabled ? 'not-allowed' : 'pointer' }}
+            >
+              {m === 'reply' ? 'Suggest reply' : 'Summarise'}
+            </button>
+          ))}
+        </div>
+        {aiMode === 'reply' && (
+          <div style={{ display: 'flex', gap: 6 }}>
+            {(['formal', 'casual', 'sales'] as const).map(t => (
+              <button
+                key={t}
+                onClick={() => setAiTone(t)}
+                disabled={isDisabled}
+                style={{ flex: 1, fontSize: 11, fontWeight: 500, padding: '5px 4px', borderRadius: 6, border: `1px solid ${aiTone === t ? '#F97316' : '#2e2e2e'}`, background: aiTone === t ? '#F9731615' : 'transparent', color: aiTone === t ? '#F97316' : '#666', cursor: isDisabled ? 'not-allowed' : 'pointer', opacity: isDisabled ? 0.5 : 1 }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        )}
+        <button
+          onClick={runAi}
+          disabled={aiLoading || isDisabled}
+          style={{ ...s.primaryBtn(), opacity: (aiLoading || isDisabled) ? 0.6 : 1, width: '100%', padding: '8px', cursor: isDisabled ? 'not-allowed' : 'pointer' }}
+        >
+          {aiLoading ? 'Generating...' : aiMode === 'reply' ? 'Generate reply' : 'Summarise thread'}
+        </button>
+      </div>
+      {aiResult && !isDisabled && (
+        <div style={{ margin: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ background: '#111', border: '1px solid #2a2a2a', borderRadius: 8, padding: 12, fontSize: 13, color: '#ccc', lineHeight: 1.6, whiteSpace: 'pre-wrap', maxHeight: 300, overflowY: 'auto', minHeight: 80, wordWrap: 'break-word' }}>
+            {aiResult?.split('\n').map((line, i) => (
+              <span key={i}>
+                {line}
+                {i < aiResult.split('\n').length - 1 && <br />}
+              </span>
+            ))}
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button onClick={handleUseSuggestion} style={{ ...s.primaryBtn(), flex: 1, padding: '7px', fontSize: 12 }}>Use this</button>
+            <button onClick={() => setAiResult(null)} style={{ ...s.outlineBtn(), fontSize: 12 }}>Clear</button>
+          </div>
+          <div style={{ display: 'flex', gap: 4 }}>
+            {(['formal', 'casual', 'sales'] as const).map(t => (
+              <button
+                key={t}
+                onClick={() => rewriteWithTone(t)}
+                disabled={aiLoading}
+                style={{ flex: 1, fontSize: 10, padding: '4px', borderRadius: 6, border: `1px solid ${aiTone === t ? '#F97316' : '#2e2e2e'}`, background: aiTone === t ? '#F9731615' : 'transparent', color: aiTone === t ? '#F97316' : '#555', cursor: aiLoading ? 'not-allowed' : 'pointer', opacity: aiLoading ? 0.5 : 1 }}
+              >
+                Rewrite {t}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function InboxClient() {
   const router = useRouter();
 
@@ -97,8 +271,17 @@ export default function InboxClient() {
     const stored = localStorage.getItem(WORKSPACE_KEY);
     if (stored) { setWorkspace(JSON.parse(stored)); return; }
     if (user) {
-      api.post<Workspace>('/api/workspaces', { name: `${user.name}'s Workspace` })
-        .then((ws: Workspace) => { setWorkspace(ws); localStorage.setItem(WORKSPACE_KEY, JSON.stringify(ws)); })
+      api.get<Workspace[]>('/api/workspaces')
+        .then((workspaces) => {
+          if (workspaces.length > 0) {
+            setWorkspace(workspaces[0]);
+            localStorage.setItem(WORKSPACE_KEY, JSON.stringify(workspaces[0]));
+          } else {
+            api.post<Workspace>('/api/workspaces', { name: `${user.name}'s Workspace` })
+              .then((ws: Workspace) => { setWorkspace(ws); localStorage.setItem(WORKSPACE_KEY, JSON.stringify(ws)); })
+              .catch(console.error);
+          }
+        })
         .catch(console.error);
     }
   }, [user, router]);
@@ -126,11 +309,21 @@ export default function InboxClient() {
   const [threadTags, setThreadTags] = useState<ThreadTag[]>([]);
   const [thread, setThread] = useState<Thread | null>(null);
   const [threadLoading, setThreadLoading] = useState(false);
+  const [aiHistory, setAiHistory] = useState<Array<{ id: string; promptType: string; output: string; model: string; createdAt: string }>>([]);
+  const [aiUsage, setAiUsage] = useState<{ used: number; limit: number } | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const aiLoadingRef = useRef(false); // Add this line
 
-  const fetchThread = useCallback(async () => {
+  const fetchThread = useCallback(async (skipLoadingState?: boolean) => {
     if (!workspace || !selectedId) return;
-    setThreadLoading(true);
+
+    // Check if AI is loading - don't fetch thread during AI generation
+    if (aiLoadingRef.current) {
+      console.log("⏸️ Skipping fetchThread - AI is loading");
+      return;
+    }
+
+    if (!skipLoadingState) setThreadLoading(true);
     try {
       const data = await api.get<Thread & { messages: Message[]; internalNotes: InternalNote[]; threadTags: ThreadTag[] }>(
         `/api/workspaces/${workspace.id}/threads/${selectedId}`
@@ -140,6 +333,7 @@ export default function InboxClient() {
       setNotes(data.internalNotes);
       setThreadTags(data.threadTags);
       setActivity((data as any).activity ?? []);
+      setAiHistory((data as any).aiGenerations ?? []);
     } catch (e) { console.error(e); }
     finally { setThreadLoading(false); }
   }, [workspace, selectedId]);
@@ -149,6 +343,21 @@ export default function InboxClient() {
 
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
+
+  useEffect(() => {
+    setBody('');
+  }, [selectedId]);
+
+  useEffect(() => {
+    if (body) {
+      const textarea = document.querySelector('textarea');
+      if (textarea && textarea.value !== body) {
+        textarea.value = body;
+        const event = new Event('input', { bubbles: true });
+        textarea.dispatchEvent(event);
+      }
+    }
+  }, [body, selectedId]);
 
   async function sendReply() {
     if (!workspace || !selectedId || !body.trim()) return;
@@ -160,24 +369,6 @@ export default function InboxClient() {
       fetchThreads();
     } catch (e) { console.error(e); }
     finally { setSending(false); }
-  }
-
-  const [aiMode, setAiMode] = useState<'reply' | 'summary'>('reply');
-  const [aiTone, setAiTone] = useState<'formal' | 'casual' | 'sales'>('formal');
-  const [aiResult, setAiResult] = useState<string | null>(null);
-  const [aiLoading, setAiLoading] = useState(false);
-
-  async function runAi() {
-    if (!workspace || !selectedId) return;
-    setAiLoading(true);
-    setAiResult(null);
-    try {
-      const endpoint = aiMode === 'reply' ? 'suggest-reply' : 'summarise';
-      const payload = aiMode === 'reply' ? { threadId: selectedId, tone: aiTone } : { threadId: selectedId };
-      const res = await api.post<{ output: string }>(`/api/workspaces/${workspace.id}/ai/${endpoint}`, payload);
-      setAiResult(res.output);
-    } catch (e) { console.error(e); }
-    finally { setAiLoading(false); }
   }
 
   const [noteContent, setNoteContent] = useState('');
@@ -208,29 +399,37 @@ export default function InboxClient() {
 
   const TAG_COLORS = ['#F97316', '#10B981', '#6366F1', '#facc15', '#ef4444', '#06b6d4', '#ec4899', '#8B5CF6'];
 
-  async function createTag() {
-    if (!workspace || !newTagName.trim()) return;
-    setCreatingTag(true);
-    try {
-      await api.post(`/api/workspaces/${workspace.id}/tags`, { name: newTagName.trim(), color: newTagColor });
-      setNewTagName('');
-      const updated = await api.get<Tag[]>(`/api/workspaces/${workspace.id}/tags`);
-      setAllTags(updated);
-    } catch (e) { console.error(e); }
-    finally { setCreatingTag(false); }
-  }
-
   useEffect(() => {
     if (!workspace) return;
     api.get<Tag[]>(`/api/workspaces/${workspace.id}/tags`).then(setAllTags).catch(console.error);
   }, [workspace]);
 
+  async function createTag() {
+    if (!workspace || !newTagName.trim()) return;
+    setCreatingTag(true);
+    try {
+      const tag = await api.post<Tag>(`/api/workspaces/${workspace.id}/tags`, { name: newTagName.trim(), color: newTagColor });
+      setAllTags(prev => [...prev, tag]);
+      setNewTagName('');
+      if (selectedId) {
+        await api.post(`/api/workspaces/${workspace.id}/threads/${selectedId}/tags`, { tagId: tag.id });
+        fetchThread();
+      }
+    } catch (e) { console.error(e); }
+    finally { setCreatingTag(false); }
+  }
+
   async function toggleTag(tagId: string) {
     if (!workspace || !selectedId) return;
-    const active = threadTags.some(tt => tt.tagId === tagId);
-    if (active) await api.delete(`/api/workspaces/${workspace.id}/threads/${selectedId}/tags/${tagId}`);
-    else await api.post(`/api/workspaces/${workspace.id}/threads/${selectedId}/tags`, { tagId });
-    fetchThread();
+    const exists = threadTags.some(tt => tt.tagId === tagId);
+    try {
+      if (exists) {
+        await api.delete(`/api/workspaces/${workspace.id}/threads/${selectedId}/tags/${tagId}`);
+      } else {
+        await api.post(`/api/workspaces/${workspace.id}/threads/${selectedId}/tags`, { tagId });
+      }
+      fetchThread();
+    } catch (e) { console.error(e); }
   }
 
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
@@ -269,7 +468,6 @@ export default function InboxClient() {
   return (
     <div style={{ display: 'flex', height: '100vh', overflow: 'hidden', background: '#161616', fontFamily: 'Inter, system-ui, sans-serif' }}>
 
-      {/* Sidebar */}
       <aside style={{ width: 220, minWidth: 220, background: '#111', borderRight: '1px solid #222', display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
         <div style={{ padding: 16, borderBottom: '1px solid #222' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -307,7 +505,6 @@ export default function InboxClient() {
         </div>
       </aside>
 
-      {/* Thread list */}
       <div style={{ width: 300, minWidth: 300, background: '#181818', borderRight: '1px solid #222', display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
         <div style={{ padding: '14px 16px', borderBottom: '1px solid #222', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span style={{ fontSize: 14, fontWeight: 600, color: '#fff' }}>Inbox</span>
@@ -370,11 +567,6 @@ export default function InboxClient() {
                   <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 20, background: (statusColor[t.status] ?? '#555') + '20', color: statusColor[t.status] ?? '#555', fontWeight: 500 }}>
                     {t.status}
                   </span>
-                  {t.threadTags?.map((tt: ThreadTag) => (
-                    <span key={tt.tagId} style={{ fontSize: 11, padding: '2px 8px', borderRadius: 20, background: tt.tag.color + '25', color: tt.tag.color }}>
-                      {tt.tag.name}
-                    </span>
-                  ))}
                 </div>
               </button>
             );
@@ -382,7 +574,6 @@ export default function InboxClient() {
         </div>
       </div>
 
-      {/* Main area */}
       {!selectedId ? (
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 12, background: '#161616', position: 'relative', overflow: 'hidden' }}>
           <img src="/t4n-mail-logo.png" alt="" style={{ position: 'absolute', width: 380, height: 380, objectFit: 'contain', opacity: 0.35, pointerEvents: 'none', userSelect: 'none', mixBlendMode: 'lighten' }} />
@@ -391,11 +582,7 @@ export default function InboxClient() {
         </div>
       ) : (
         <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
-
-          {/* Thread view */}
           <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
-
-            {/* Thread header */}
             <div style={{ padding: '12px 20px', borderBottom: '1px solid #222', background: '#1a1a1a', flexShrink: 0, display: 'flex', alignItems: 'center', gap: 12 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -446,53 +633,42 @@ export default function InboxClient() {
               </div>
             </div>
 
-            {/* Tags row */}
             <div style={{ padding: '7px 20px', borderBottom: '1px solid #1e1e1e', background: '#161616', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', flexShrink: 0, position: 'relative' }}>
               {threadTags.map(tt => (
-                <span key={tt.tagId} style={{ fontSize: 11, fontWeight: 500, padding: '2px 10px', borderRadius: 20, background: tt.tag.color + '25', color: tt.tag.color }}>
+                <span key={tt.tagId} style={{ fontSize: 11, padding: '2px 8px', borderRadius: 20, background: (tt.tag.color ?? '#555') + '20', color: tt.tag.color ?? '#555', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 4 }}>
                   {tt.tag.name}
+                  <button onClick={() => toggleTag(tt.tagId)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0, fontSize: 11, lineHeight: 1 }}>×</button>
                 </span>
               ))}
-              <button onClick={() => setTagPickerOpen(o => !o)} style={{ fontSize: 11, padding: '2px 10px', borderRadius: 20, border: '1px dashed #333', background: 'transparent', color: '#555', cursor: 'pointer' }}>
-                + Tag
-              </button>
+              <button onClick={() => setTagPickerOpen(o => !o)} style={{ fontSize: 11, color: '#555', background: 'transparent', border: '1px dashed #333', borderRadius: 20, padding: '2px 8px', cursor: 'pointer' }}>+ Tag</button>
               {tagPickerOpen && (
                 <>
                   <div style={{ position: 'fixed', inset: 0, zIndex: 10 }} onClick={() => setTagPickerOpen(false)} />
-                  <div style={{ position: 'absolute', left: 20, top: '100%', marginTop: 4, width: 180, background: '#242424', border: '1px solid #333', borderRadius: 10, zIndex: 20, overflow: 'hidden', boxShadow: '0 8px 32px #0008' }}>
-                    {allTags.length === 0 && <p style={{ padding: '8px 12px', fontSize: 12, color: '#555', margin: 0 }}>No tags yet</p>}
-                    {allTags.map(tag => (
-                      <button key={tag.id} onClick={() => toggleTag(tag.id)} style={{ width: '100%', textAlign: 'left', padding: '8px 12px', fontSize: 12, color: '#ddd', background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{ width: 10, height: 10, borderRadius: '50%', background: tag.color, flexShrink: 0 }} />
-                        {tag.name}
-                        {threadTags.some(tt => tt.tagId === tag.id) && <span style={{ marginLeft: 'auto', color: '#F97316' }}>✓</span>}
-                      </button>
-                    ))}
-                    <div style={{ borderTop: '1px solid #2e2e2e', padding: '8px 12px' }}>
-                      <div style={{ display: 'flex', gap: 4, marginBottom: 6 }}>
+                  <div style={{ position: 'absolute', left: 20, top: '100%', marginTop: 4, width: 220, background: '#242424', border: '1px solid #333', borderRadius: 10, zIndex: 20, padding: 8, boxShadow: '0 8px 32px #0008' }}>
+                    {allTags.map(tag => {
+                      const active = threadTags.some(tt => tt.tagId === tag.id);
+                      return (
+                        <button key={tag.id} onClick={() => toggleTag(tag.id)} style={{ width: '100%', textAlign: 'left', padding: '6px 8px', fontSize: 12, color: active ? tag.color : '#888', background: active ? (tag.color + '15') : 'transparent', border: 'none', borderRadius: 6, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                          <span style={{ width: 8, height: 8, borderRadius: '50%', background: tag.color }} />
+                          {tag.name}
+                          {active && <span style={{ marginLeft: 'auto', fontSize: 10 }}>✓</span>}
+                        </button>
+                      );
+                    })}
+                    <div style={{ borderTop: '1px solid #2e2e2e', marginTop: 4, paddingTop: 6, display: 'flex', gap: 4 }}>
+                      <input value={newTagName} onChange={e => setNewTagName(e.target.value)} placeholder="New tag..." onKeyDown={e => { if (e.key === 'Enter') createTag(); }} style={{ flex: 1, padding: '4px 8px', fontSize: 11, background: '#161616', border: '1px solid #2e2e2e', borderRadius: 6, color: '#fff', outline: 'none' }} />
+                      <div style={{ display: 'flex', gap: 2, alignItems: 'center' }}>
                         {TAG_COLORS.map(c => (
-                          <button key={c} onClick={() => setNewTagColor(c)} style={{ width: 16, height: 16, borderRadius: '50%', background: c, border: newTagColor === c ? '2px solid #fff' : '2px solid transparent', cursor: 'pointer', flexShrink: 0 }} />
+                          <button key={c} onClick={() => setNewTagColor(c)} style={{ width: 14, height: 14, borderRadius: '50%', background: c, border: newTagColor === c ? '2px solid #fff' : '2px solid transparent', cursor: 'pointer', padding: 0 }} />
                         ))}
                       </div>
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        <input
-                          value={newTagName}
-                          onChange={e => setNewTagName(e.target.value)}
-                          onKeyDown={e => { if (e.key === 'Enter') createTag(); }}
-                          placeholder="New tag..."
-                          style={{ flex: 1, fontSize: 12, padding: '5px 8px', borderRadius: 6, border: '1px solid #333', background: '#161616', color: '#fff', outline: 'none' }}
-                        />
-                        <button onClick={createTag} disabled={creatingTag || !newTagName.trim()} style={{ fontSize: 12, padding: '5px 10px', borderRadius: 6, background: '#F97316', color: '#fff', border: 'none', cursor: 'pointer', opacity: creatingTag || !newTagName.trim() ? 0.4 : 1 }}>
-                          +
-                        </button>
-                      </div>
+                      <button onClick={createTag} disabled={creatingTag || !newTagName.trim()} style={{ fontSize: 11, padding: '4px 8px', background: '#F97316', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer', opacity: creatingTag || !newTagName.trim() ? 0.4 : 1 }}>Add</button>
                     </div>
                   </div>
                 </>
               )}
             </div>
 
-            {/* Messages */}
             <div style={{ flex: 1, overflowY: 'auto', padding: 24, display: 'flex', flexDirection: 'column', gap: 20, background: '#141414' }}>
               {threadLoading && <div style={{ textAlign: 'center', color: '#555', fontSize: 13 }}>Loading...</div>}
               {messages.map(msg => {
@@ -514,10 +690,10 @@ export default function InboxClient() {
               <div ref={bottomRef} />
             </div>
 
-            {/* Compose */}
             <div style={{ borderTop: '1px solid #222', padding: 16, background: '#1a1a1a', flexShrink: 0 }}>
               <div style={{ border: '1px solid #2e2e2e', borderRadius: 10, overflow: 'hidden', background: '#222' }}>
                 <textarea
+                  key={selectedId}
                   value={body}
                   onChange={e => setBody(e.target.value)}
                   onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') sendReply(); }}
@@ -535,50 +711,30 @@ export default function InboxClient() {
             </div>
           </div>
 
-          {/* Right sidebar */}
           <div style={{ width: 280, flexShrink: 0, borderLeft: '1px solid #222', background: '#161616', overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 20 }}>
-
-            {/* AI Panel */}
-            <div style={{ ...s.card() }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', borderBottom: '1px solid #2a2a2a', background: '#1e1e1e' }}>
-                <span style={{ color: '#F97316', fontSize: 16 }}>&#9889;</span>
-                <span style={{ fontSize: 13, fontWeight: 600, color: '#F97316' }}>T4N AI</span>
-              </div>
-              <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ display: 'flex', gap: 4, background: '#111', borderRadius: 8, padding: 3 }}>
-                  {(['reply', 'summary'] as const).map(m => (
-                    <button key={m} onClick={() => { setAiMode(m); setAiResult(null); }} style={{ ...s.btn(aiMode === m), flex: 1, padding: '6px 8px', borderRadius: 6 }}>
-                      {m === 'reply' ? 'Suggest reply' : 'Summarise'}
-                    </button>
-                  ))}
+            <AiPanel
+              key={selectedId}
+              workspaceId={workspace.id}
+              threadId={selectedId}
+              onUseSuggestion={(suggestion) => {
+                console.log("📨 PARENT RECEIVED suggestion:", suggestion?.substring(0, 100));
+                setBody(suggestion);
+              }}
+              onLoadingChange={(isLoading) => {
+                aiLoadingRef.current = isLoading;
+                console.log("🔄 AI Loading state changed:", isLoading);
+              }}
+              onUsageUpdate={(used, limit) => setAiUsage({ used, limit })}
+            />
+            {aiUsage && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 4px' }}>
+                <div style={{ flex: 1, height: 4, background: '#242424', borderRadius: 2, overflow: 'hidden' }}>
+                  <div style={{ height: '100%', borderRadius: 2, background: aiUsage.used / aiUsage.limit > 0.8 ? '#ef4444' : '#F97316', width: `${Math.min(100, (aiUsage.used / aiUsage.limit) * 100)}%`, transition: 'width 0.3s' }} />
                 </div>
-                {aiMode === 'reply' && (
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    {(['formal', 'casual', 'sales'] as const).map(t => (
-                      <button key={t} onClick={() => setAiTone(t)} style={{ flex: 1, fontSize: 11, fontWeight: 500, padding: '5px 4px', borderRadius: 6, border: `1px solid ${aiTone === t ? '#F97316' : '#2e2e2e'}`, background: aiTone === t ? '#F9731615' : 'transparent', color: aiTone === t ? '#F97316' : '#666', cursor: 'pointer', textTransform: 'capitalize' }}>
-                        {t}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <button onClick={runAi} disabled={aiLoading} style={{ ...s.primaryBtn(), opacity: aiLoading ? 0.6 : 1, width: '100%', padding: '8px' }}>
-                  {aiLoading ? 'Generating...' : aiMode === 'reply' ? 'Generate reply' : 'Summarise thread'}
-                </button>
+                <span style={{ fontSize: 10, color: '#555', flexShrink: 0 }}>{aiUsage.used}/{aiUsage.limit}</span>
               </div>
-              {aiResult && (
-                <div style={{ margin: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <div style={{ background: '#111', border: '1px solid #2a2a2a', borderRadius: 8, padding: 12, fontSize: 13, color: '#ccc', lineHeight: 1.6, whiteSpace: 'pre-wrap', maxHeight: 180, overflowY: 'auto' }}>
-                    {aiResult}
-                  </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button onClick={() => { setBody(aiResult); setAiResult(null); }} style={{ ...s.primaryBtn(), flex: 1, padding: '7px', fontSize: 12 }}>Use this</button>
-                    <button onClick={() => setAiResult(null)} style={{ ...s.outlineBtn(), fontSize: 12 }}>Clear</button>
-                  </div>
-                </div>
-              )}
-            </div>
+            )}
 
-            {/* Contact */}
             {thread?.contact && (
               <div>
                 <span style={{ ...s.label() }}>Contact</span>
@@ -590,7 +746,6 @@ export default function InboxClient() {
               </div>
             )}
 
-            {/* Activity log */}
             <div>
               <span style={{ ...s.label() }}>Activity</span>
               {activity.length === 0 && <p style={{ fontSize: 12, color: '#444', fontStyle: 'italic', margin: '0 0 10px' }}>No activity yet.</p>}
@@ -610,7 +765,23 @@ export default function InboxClient() {
               </div>
             </div>
 
-            {/* Internal notes */}
+            {aiHistory.length > 0 && (
+              <div>
+                <span style={{ ...s.label() }}>AI History</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {aiHistory.map(gen => (
+                    <div key={gen.id} style={{ background: '#1e1e1e', border: '1px solid #2a2a2a', borderRadius: 8, padding: '8px 10px', cursor: 'pointer' }} onClick={() => setBody(gen.output)}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                        <span style={{ fontSize: 11, fontWeight: 600, color: '#F97316', textTransform: 'capitalize' }}>{gen.promptType}</span>
+                        <span style={{ fontSize: 10, color: '#444' }}>{relativeTime(gen.createdAt)}</span>
+                      </div>
+                      <p style={{ margin: 0, fontSize: 11, color: '#888', lineHeight: 1.4, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{gen.output}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div>
               <span style={{ ...s.label() }}>Internal notes</span>
               {notes.length === 0 && <p style={{ fontSize: 12, color: '#444', fontStyle: 'italic', margin: '0 0 10px' }}>No notes yet.</p>}
