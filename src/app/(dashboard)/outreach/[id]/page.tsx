@@ -2,9 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { api } from '../../../../lib/api';
-import { isAuthenticated } from '../../../../lib/auth';
-import type { Workspace, Contact } from '../../../../types/api';
+import { api } from '@/lib/api';
+import { isAuthenticated } from '@/lib/auth';
+import type { Workspace, Contact } from '@/types/api';
 
 const WORKSPACE_KEY = 't4n_workspace';
 
@@ -71,7 +71,6 @@ export default function SequenceBuilderPage() {
   const [loading, setLoading] = useState(true);
   const [contacts, setContacts] = useState<Contact[]>([]);
 
-  // Step editor state
   const [editingStep, setEditingStep] = useState<Step | null>(null);
   const [stepSubject, setStepSubject] = useState('');
   const [stepBody, setStepBody] = useState('');
@@ -79,7 +78,6 @@ export default function SequenceBuilderPage() {
   const [stepSaving, setStepSaving] = useState(false);
   const [showAddStep, setShowAddStep] = useState(false);
 
-  // Enroll state
   const [showEnroll, setShowEnroll] = useState(false);
   const [selectedContacts, setSelectedContacts] = useState<Set<string>>(new Set());
   const [enrolling, setEnrolling] = useState(false);
@@ -175,6 +173,12 @@ export default function SequenceBuilderPage() {
         <span style={{ fontSize: 11, padding: '3px 10px', borderRadius: 20, background: (statusColor[campaign.status] ?? '#555') + '20', color: statusColor[campaign.status] ?? '#555', fontWeight: 500 }}>{campaign.status}</span>
         <button onClick={toggleStatus} style={s.outlineBtn()}>
           {campaign.status === 'active' ? 'Pause' : 'Activate'}
+        </button>
+        <button 
+          onClick={() => router.push(`/outreach/${campaignId}/stats`)} 
+          style={{ ...s.outlineBtn(), background: '#F97316', color: '#fff', borderColor: '#F97316' }}
+        >
+          View Stats
         </button>
       </div>
 
